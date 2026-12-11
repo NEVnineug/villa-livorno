@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://villa-livorno.com/sitemap.xml
