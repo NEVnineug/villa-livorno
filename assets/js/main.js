@@ -248,9 +248,13 @@
   /* ------------------------------------------------------------------
      6. Lead forms
      ------------------------------------------------------------------ */
-  var PHONE_WA = CONFIG.whatsapp || "380504892020";
-  var PHONE_VIBER = CONFIG.viber || "+380504892020";
-  var EMAIL = CONFIG.email || "villalivorno2020@gmail.com";
+  var PHONE_VIBER = CONFIG.viber || "+380974892020";
+  var TELEGRAM = CONFIG.telegram || "VillaLivorno";
+  var EMAIL = CONFIG.email || "booking.depart@gmail.com";
+  function copyText(t) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+    return Promise.reject();
+  }
 
   function fmtDate(s) { if (!s) return ""; var p = s.split("-"); return p[2] + "." + p[1] + "." + p[0]; }
 
@@ -328,7 +332,8 @@
         if (!card) return;
         card.classList.add("is-sent");
         var s = card.querySelector(".summary"); if (s) s.textContent = msg;
-        var wa = card.querySelector("[data-send=wa]"); if (wa) wa.href = "https://wa.me/" + PHONE_WA + "?text=" + encodeURIComponent(msg);
+        copyText(msg).then(function () { var n = card.querySelector("[data-copied]"); if (n) n.hidden = false; }).catch(function () {});
+        var tg = card.querySelector("[data-send=tg]"); if (tg) tg.href = "https://t.me/" + TELEGRAM;
         var mail = card.querySelector("[data-send=mail]"); if (mail) mail.href = "mailto:" + EMAIL + "?subject=" + encodeURIComponent("Заявка на бронювання — Villa LIVORNO") + "&body=" + encodeURIComponent(msg);
         var vb = card.querySelector("[data-send=viber]"); if (vb) vb.href = "viber://chat?number=" + encodeURIComponent(PHONE_VIBER);
         var title = card.querySelector("[data-sent-title]"), text = card.querySelector("[data-sent-text]");
@@ -338,6 +343,7 @@
         }
         var focusEl = card.querySelector(".form-success h3"); if (focusEl) { focusEl.setAttribute("tabindex", "-1"); focusEl.focus(); }
         if (typeof window.gtag === "function") window.gtag("event", "generate_lead", { form: form.getAttribute("data-form") || "lead" });
+        (window.dataLayer = window.dataLayer || []).push({ event: "lead_form_submit", form: form.getAttribute("data-form") || "lead" });
         if (window.fbq) window.fbq("track", "Lead");
       };
 
@@ -374,44 +380,65 @@
   });
 
   /* ------------------------------------------------------------------
-     7. Gallery filters + lightbox
+     7. Lightbox (gallery page + room photo sets) and gallery filters
      ------------------------------------------------------------------ */
+  var lb = document.querySelector(".lightbox");
+  var LB = { list: [], cur: 0 };
+  function lbShow(i) {
+    if (!LB.list.length) return;
+    LB.cur = (i + LB.list.length) % LB.list.length;
+    var it = LB.list[LB.cur], stage = lb.querySelector(".lightbox__stage");
+    stage.innerHTML = "";
+    var img = new Image();
+    img.src = it.src; img.alt = it.caption || ""; img.decoding = "async";
+    stage.appendChild(img);
+    lb.querySelector(".lb-caption").textContent = it.caption || "";
+    lb.querySelector(".lb-count").textContent = (LB.cur + 1) + " / " + LB.list.length;
+    var nx = LB.list[(LB.cur + 1) % LB.list.length]; if (nx) { var pre = new Image(); pre.src = nx.src; }
+  }
+  function lbOpen(list, i) {
+    if (!lb || typeof lb.showModal !== "function" || !list.length) return;
+    LB.list = list; lbShow(i || 0); lb.showModal();
+  }
+  if (lb) {
+    lb.querySelector(".lb-close").addEventListener("click", function () { lb.close(); });
+    lb.querySelector(".lb-prev").addEventListener("click", function () { lbShow(LB.cur - 1); });
+    lb.querySelector(".lb-next").addEventListener("click", function () { lbShow(LB.cur + 1); });
+    lb.addEventListener("click", function (e) { if (e.target === lb || e.target.classList.contains("lightbox__inner")) lb.close(); });
+    lb.addEventListener("keydown", function (e) { if (e.key === "ArrowLeft") lbShow(LB.cur - 1); if (e.key === "ArrowRight") lbShow(LB.cur + 1); });
+    var sx = null;
+    lb.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
+    lb.addEventListener("touchend", function (e) { if (sx === null) return; var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) lbShow(LB.cur + (dx < 0 ? 1 : -1)); sx = null; });
+  }
+
+  // Photo sets declared as JSON (e.g. all photos of a room)
+  document.querySelectorAll("[data-lb-set]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var data = document.getElementById("lb-" + btn.getAttribute("data-lb-set"));
+      if (!data) return;
+      lbOpen(JSON.parse(data.textContent), parseInt(btn.getAttribute("data-lb-index") || "0", 10));
+    });
+  });
+
   var gallery = document.querySelector(".gallery");
   if (gallery) {
     var items = Array.prototype.slice.call(gallery.querySelectorAll(".g-item"));
+    var visible = function () { return items.filter(function (it) { return !it.hidden; }); };
+    var applyFilter = function (f) {
+      document.querySelectorAll(".filter-btn").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-filter") === f)); });
+      items.forEach(function (it) { it.hidden = !(f === "all" || it.getAttribute("data-cat") === f); });
+    };
     document.querySelectorAll(".filter-btn").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var f = b.getAttribute("data-filter");
-        document.querySelectorAll(".filter-btn").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        items.forEach(function (it) { it.hidden = !(f === "all" || it.getAttribute("data-cat") === f); });
+      b.addEventListener("click", function () { applyFilter(b.getAttribute("data-filter")); });
+    });
+    var hash = location.hash.replace("#", "");
+    if (hash && document.querySelector('.filter-btn[data-filter="' + hash + '"]')) applyFilter(hash);
+    items.forEach(function (it) {
+      it.addEventListener("click", function () {
+        var v = visible();
+        lbOpen(v.map(function (x) { return { src: x.getAttribute("data-full"), caption: x.getAttribute("data-caption") }; }), v.indexOf(it));
       });
     });
-
-    var lb = document.querySelector(".lightbox"), stage = lb && lb.querySelector(".lightbox__stage"), cap = lb && lb.querySelector(".lb-caption"), cur = 0;
-    var visible = function () { return items.filter(function (it) { return !it.hidden; }); };
-    var show = function (i) {
-      var v = visible(); if (!v.length) return;
-      cur = (i + v.length) % v.length;
-      var src = v[cur].querySelector(".media");
-      stage.innerHTML = "";
-      var clone = src.cloneNode(true);
-      clone.removeAttribute("style");
-      stage.appendChild(clone);
-      cap.textContent = v[cur].getAttribute("data-caption") || "";
-    };
-    if (lb && typeof lb.showModal === "function") {
-      items.forEach(function (it) {
-        it.addEventListener("click", function () { show(visible().indexOf(it)); lb.showModal(); });
-      });
-      lb.querySelector(".lb-close").addEventListener("click", function () { lb.close(); });
-      lb.querySelector(".lb-prev").addEventListener("click", function () { show(cur - 1); });
-      lb.querySelector(".lb-next").addEventListener("click", function () { show(cur + 1); });
-      lb.addEventListener("click", function (e) { if (e.target === lb || e.target.classList.contains("lightbox__inner")) lb.close(); });
-      lb.addEventListener("keydown", function (e) { if (e.key === "ArrowLeft") show(cur - 1); if (e.key === "ArrowRight") show(cur + 1); });
-      var sx = null;
-      lb.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
-      lb.addEventListener("touchend", function (e) { if (sx === null) return; var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1)); sx = null; });
-    }
   }
 
   /* ------------------------------------------------------------------
@@ -448,6 +475,59 @@
       var ph = frame.querySelector(".map-placeholder"); if (ph) ph.remove();
     });
   });
+
+  /* ------------------------------------------------------------------
+     10. Exely online booking engine (booking page) with lead-form fallback
+     ------------------------------------------------------------------ */
+  var engine = document.getElementById("be-booking-form");
+  if (engine && CONFIG.bookingEngine) {
+    var wrap = engine.closest(".engine-wrap");
+    // pass dates chosen on the site to the engine (TravelLine/Exely URL params)
+    var q = new URLSearchParams(location.search);
+    if (q.get("checkin") && !q.get("date")) {
+      var nights = q.get("checkout") ? Math.max(1, Math.round((new Date(q.get("checkout")) - new Date(q.get("checkin"))) / 864e5)) : 1;
+      q.set("date", q.get("checkin")); q.set("nights", nights);
+      var ad = parseInt(q.get("guests"), 10); if (ad) q.set("adults", ad);
+      history.replaceState(null, "", location.pathname + "?" + q.toString() + location.hash);
+    }
+    var poll, failed = false;
+    function failEngine() {
+      if (failed || wrap.classList.contains("is-ready")) return;
+      failed = true; clearInterval(poll); wrap.classList.add("is-failed");
+      var msg = wrap.querySelector("[data-engine-msg]");
+      if (msg) msg.innerHTML = '<p>Онлайн-модуль бронювання зараз недоступний. Залиште заявку або зателефонуйте у відділ бронювання — ми підтвердимо наявність і ціну.</p>' +
+        '<div class="engine-actions"><a class="btn" href="#booking-form">Залишити заявку</a><a class="btn btn--ghost" href="tel:+380974892020">+38 (097) 489-20-20</a></div>';
+    }
+    (function (n) {
+      var qq = [["setContext", CONFIG.bookingEngine, "uk"], ["embed", "booking-form", { container: "be-booking-form" }]];
+      var t = n.bookingengine = n.bookingengine || {}, o = t.integration = t.integration || {};
+      o.__cq = o.__cq ? o.__cq.concat(qq) : qq;
+      if (o.__loader) return; o.__loader = true;
+      var head = document.head;
+      function tryHosts(list) {
+        if (!list.length) { failEngine(); return; }
+        var sc = document.createElement("script"); sc.async = true; sc.src = "https://" + list[0] + "/integration/loader.js";
+        sc.onerror = sc.onload = function () {
+          if (!(n.bookingengine && n.bookingengine.integration && n.bookingengine.integration.loaded)) { head.removeChild(sc); tryHosts(list.slice(1)); }
+        };
+        head.appendChild(sc);
+      }
+      tryHosts(["ua-ibe.hopenapi.com", "ibe.hopenapi.com", "ibe.behopenapi.com"]);
+    })(window);
+    var t0 = Date.now();
+    poll = setInterval(function () {
+      var ready = engine.querySelector("iframe, form, [class*='tl-'], [class*='be-']");
+      if (ready) { clearInterval(poll); wrap.classList.add("is-ready"); return; }
+      if (Date.now() - t0 > 12000) failEngine();
+    }, 400);
+  }
+
+  /* Google Tag Manager — only on the production domain, so previews don't skew analytics */
+  if (CONFIG.gtm && CONFIG.productionHost && location.hostname.replace(/^www\./, "") === CONFIG.productionHost) {
+    (function (w, d, s, l, i) { w[l] = w[l] || []; w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+      var f = d.getElementsByTagName(s)[0], j = d.createElement(s); j.async = true; j.src = "https://www.googletagmanager.com/gtm.js?id=" + i; f.parentNode.insertBefore(j, f);
+    })(window, document, "script", "dataLayer", CONFIG.gtm);
+  }
 
   /* Year in footer */
   document.querySelectorAll("[data-year]").forEach(function (el) { el.textContent = new Date().getFullYear(); });

@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import content as C  # noqa: E402
 
 PHOTO_DIR = os.path.join(ROOT, "assets", "photos")
-ASSET_VER = "4"
+ASSET_VER = "5"
 
 
 def esc(s):
@@ -52,9 +52,13 @@ ICONS = {
     "star": '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
     "drying": '<path d="M6 3v18M18 3v18M6 7h12M6 12h12"/><path d="M9 12v6M15 12v6"/>',
     "route": '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>',
+    "instagram": '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor"/>',
+    "kids": '<circle cx="12" cy="6" r="2.5"/><path d="M7 21v-5l-2-4 4-2h6l4 2-2 4v5M9 21v-4h6v4"/>',
+    "ring": '<circle cx="12" cy="15" r="6"/><path d="m9 4 3 4 3-4-1.5-1.5h-3z"/>',
     "external": '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 }
 FILLED = {
+    "telegram": '<path fill="currentColor" stroke="none" d="M21.9 4.3 18.6 19.8c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.2-8.3c.4-.4-.1-.6-.6-.2L6 13.4l-4.9-1.5c-1.1-.3-1.1-1.1.2-1.6L20.5 2.9c.9-.3 1.7.2 1.4 1.4z"/>',
     "viber": '<path fill="currentColor" stroke="none" d="M11.4 2c-2.9 0-6.6.4-8.1 4-.8 2-1 4.8-.9 7.4.1 2.2.5 4.4 2.4 5.9v2.9c0 .5.6.8 1 .4l2.3-2.5c1.3.2 2.7.2 4 .2 3 0 6.7-.4 8.1-4 .9-2.2 1-5.4.6-8.2C20 3.3 15.8 2 11.4 2zm5.3 13.6c-.4.6-1.1 1.4-1.9 1.4-1.2 0-4-1.4-6-3.6-2-2.1-3.2-4.8-3.1-5.8.1-.8.8-1.4 1.5-1.8.3-.2.7-.1.9.2l1.3 1.9c.2.3.1.7-.1.9l-.7.6c.3 1.3 2.1 3.2 3.6 3.6l.6-.7c.2-.3.6-.3.9-.1l1.9 1.3c.3.2.4.7.2 1zM12 5.3c2.9.1 5.1 2.3 5.2 5.2 0 .3-.2.5-.5.5s-.5-.2-.5-.5c-.1-2.4-1.8-4.1-4.2-4.2-.3 0-.5-.2-.5-.5s.2-.5.5-.5zm0 1.9c1.8.1 3.1 1.4 3.2 3.2 0 .3-.2.5-.5.5s-.5-.2-.5-.5c-.1-1.2-1-2.1-2.2-2.2-.3 0-.5-.2-.5-.5s.2-.5.5-.5zm0 1.9c.7 0 1.3.6 1.3 1.3 0 .3-.2.5-.5.5s-.5-.2-.5-.5c0-.2-.1-.3-.3-.3-.3 0-.5-.2-.5-.5s.2-.5.5-.5z"/>',
     "whatsapp": '<path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.7-.3-1.5-.7-2.3-1.5-.6-.6-1-1.2-1.2-1.6-.1-.2 0-.4.1-.5l.4-.5.3-.4v-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.3-.3-.4-.6-.5z"/>',
 }
@@ -72,17 +76,25 @@ ARROW = icon("arrow", "arrow")
 
 
 # ---------------------------------------------------------------- media
-def media(scene, photo, alt, tag=None, cls="", seed=1, eager=False, style=""):
-    """An image slot: real photo if present in assets/photos, otherwise an illustrated scene."""
-    path = os.path.join(PHOTO_DIR, photo) if photo else None
-    has = bool(path and os.path.exists(path))
+def has_photo(photo):
+    return bool(photo) and os.path.exists(os.path.join(PHOTO_DIR, photo + ".jpg"))
+
+
+def photo_url(photo, small=False):
+    return f"assets/photos/{photo}{'-sm' if small else ''}.jpg"
+
+
+def media(scene, photo, alt, tag=None, cls="", seed=1, eager=False, style="", sizes="100vw"):
+    """An image slot: real photo (assets/photos/<photo>.jpg + -sm.jpg) or an illustrated fallback scene."""
     attrs = f'class="{("media " + cls).strip()}" data-scene="{scene}" data-seed="{seed}"'
     if style:
         attrs += f' style="{style}"'
     tag_html = f'<span class="media__tag">{esc(tag)}</span>' if tag else ""
-    if has:
+    if has_photo(photo):
         loading = 'fetchpriority="high"' if eager else 'loading="lazy"'
-        img = f'<img src="assets/photos/{photo}" alt="{esc(alt)}" {loading} decoding="async">'
+        img = (f'<img src="{photo_url(photo)}" srcset="{photo_url(photo, True)} 800w, {photo_url(photo)} 1600w" '
+               f'sizes="{sizes}" alt="{esc(alt)}" {loading} decoding="async">')
+        attrs = attrs.replace(f' data-scene="{scene}" data-seed="{seed}"', "")
         return f'<div {attrs}>{img}{tag_html}</div>'
     if not alt:
         return f'<div {attrs} aria-hidden="true">{tag_html}</div>'
@@ -92,11 +104,15 @@ def media(scene, photo, alt, tag=None, cls="", seed=1, eager=False, style=""):
 # ---------------------------------------------------------------- partials
 NAV = [
     ("rooms.html", "Номери"),
-    ("leisure.html", "Відпочинок"),
+    ("leisure.html", "Послуги"),
     ("leisure.html#restaurant", "Ресторан"),
     ("gallery.html", "Галерея"),
     ("contacts.html", "Контакти"),
 ]
+
+LOGO = ('<a class="logo" href="index.html" aria-label="Villa LIVORNO — на головну">'
+        '<img class="logo__mark" src="assets/img/logo-gold.png" alt="" width="48" height="48">'
+        '<span class="logo__text"><span class="logo__villa">Villa</span><span class="logo__name">LIVORNO</span></span></a>')
 
 
 def header(active, solid=False):
@@ -112,9 +128,7 @@ def header(active, solid=False):
 <a class="skip-link" href="#main">Перейти до змісту</a>
 <header class="site-header{' site-header--solid' if solid else ''}">
   <div class="container header-inner">
-    <a class="logo" href="index.html" aria-label="Villa LIVORNO — на головну">
-      <span class="logo__villa">Villa</span><span class="logo__name">LIVORNO</span>
-    </a>
+    {LOGO}
     <nav class="nav" aria-label="Головне меню"><ul>{"".join(items)}</ul></nav>
     <a class="header-phone" href="tel:{C.PHONE_BOOK_TEL}"><small>Бронювання</small>{C.PHONE_BOOK}</a>
     <a class="btn btn--sm header-cta" href="booking.html">Забронювати</a>
@@ -132,12 +146,14 @@ def header(active, solid=False):
 </div>'''
 
 
-def messengers(dark=False, tel=True, mail=False):
+def messengers(dark=False, tel=True, mail=False, insta=False):
     out = []
     if tel:
         out.append(f'<a class="msg-btn msg-btn--tel" href="tel:{C.PHONE_BOOK_TEL}">{icon("phone")}Подзвонити</a>')
-    out.append(f'<a class="msg-btn msg-btn--viber" href="viber://chat?number=%2B{C.PHONE_MSG_TEL.lstrip("+")}">{icon("viber")}Viber</a>')
-    out.append(f'<a class="msg-btn msg-btn--wa" href="https://wa.me/{C.PHONE_MSG_TEL.lstrip("+")}" target="_blank" rel="noopener">{icon("whatsapp")}WhatsApp</a>')
+    out.append(f'<a class="msg-btn msg-btn--viber" href="viber://chat?number=%2B{C.PHONE_BOOK_TEL.lstrip("+")}">{icon("viber")}Viber</a>')
+    out.append(f'<a class="msg-btn msg-btn--tg" href="{C.TELEGRAM}" target="_blank" rel="noopener">{icon("telegram")}Telegram</a>')
+    if insta:
+        out.append(f'<a class="msg-btn msg-btn--ig" href="{C.INSTAGRAM}" target="_blank" rel="noopener">{icon("instagram")}Instagram</a>')
     if mail:
         out.append(f'<a class="msg-btn msg-btn--mail" href="mailto:{C.EMAIL}">{icon("mail")}E-mail</a>')
     return "".join(out)
@@ -149,14 +165,16 @@ def footer():
   <div class="container">
     <div class="footer-top">
       <div>
-        <a class="logo" href="index.html" aria-label="Villa LIVORNO — на головну"><span class="logo__villa">Villa</span><span class="logo__name">LIVORNO</span></a>
-        <p style="max-width:34ch">Готель у Поляниці, за 1,7 км від гірськолижного курорту «Буковель». Номери з видом на гори та ліс, басейн з теплою водою, баня на дровах і ресторан.</p>
+        {LOGO}
+        <p style="max-width:34ch;margin-top:1.25rem">Куточок Італії в серці Карпат — за 1,7 км від курорту «Буковель». 33 номери, відкритий басейн з теплою водою, баня на дровах, чан і ресторан.</p>
+        <p style="margin-top:1rem;font-family:var(--font-display);font-style:italic;font-size:1.2rem;color:var(--gold-300)">«Позбавимо втоми — відновимо сили!»</p>
       </div>
       <div>
         <h3>Сайт</h3>
         <ul>
           <li><a href="rooms.html">Номери</a></li>
           <li><a href="leisure.html">Басейн, баня і чан</a></li>
+          <li><a href="leisure.html#events">Весілля та свята</a></li>
           <li><a href="leisure.html#restaurant">Ресторан</a></li>
           <li><a href="gallery.html">Галерея</a></li>
           <li><a href="booking.html">Бронювання</a></li>
@@ -167,7 +185,7 @@ def footer():
         <h3>Зв'язок</h3>
         <ul>
           <li><small style="opacity:.6">Відділ бронювання</small><br><a class="big-tel" href="tel:{C.PHONE_BOOK_TEL}">{C.PHONE_BOOK}</a></li>
-          <li><small style="opacity:.6">Рецепція · Viber · WhatsApp</small><br><a href="tel:{C.PHONE_MSG_TEL}">{C.PHONE_MSG}</a></li>
+          <li><small style="opacity:.6">Рецепція</small><br><a href="tel:{C.PHONE_MSG_TEL}">{C.PHONE_MSG}</a></li>
           <li><a href="mailto:{C.EMAIL}">{C.EMAIL}</a></li>
         </ul>
       </div>
@@ -175,7 +193,7 @@ def footer():
         <h3>Адреса</h3>
         <address style="font-style:normal">{C.ADDRESS_HTML}</address>
         <p class="mt-2"><a href="{C.MAPS_LINK}" target="_blank" rel="noopener">Прокласти маршрут ↗</a></p>
-        <div class="messengers mt-3">{messengers(dark=True, tel=False)}</div>
+        <div class="messengers mt-3">{messengers(dark=True, tel=False, insta=True)}</div>
       </div>
     </div>
     <div class="footer-bottom">
@@ -186,7 +204,7 @@ def footer():
 </footer>
 <nav class="action-bar" aria-label="Швидкі дії">
   <a href="tel:{C.PHONE_BOOK_TEL}">{icon("phone")}Дзвінок</a>
-  <a href="viber://chat?number=%2B{C.PHONE_MSG_TEL.lstrip("+")}">{icon("viber")}Viber</a>
+  <a href="viber://chat?number=%2B{C.PHONE_BOOK_TEL.lstrip("+")}">{icon("viber")}Viber</a>
   <a class="primary" href="booking.html">Забронювати</a>
 </nav>'''
 
@@ -232,25 +250,26 @@ def lead_form(fid="lead", title="Перевірити наявність", sub=N
           <div class="seg" style="margin-top:.4rem">
             <label><input type="radio" name="contact" value="Дзвінок" checked><span>Дзвінок</span></label>
             <label><input type="radio" name="contact" value="Viber"><span>Viber</span></label>
-            <label><input type="radio" name="contact" value="WhatsApp"><span>WhatsApp</span></label>
+            <label><input type="radio" name="contact" value="Telegram"><span>Telegram</span></label>
           </div>
         </fieldset>
       </div>
-      <div class="field full"><label for="{fid}-c">Побажання</label><textarea id="{fid}-c" name="comment" rows="3" placeholder="Діти, тварини, ранній заїзд, святкова подія…"></textarea></div>
+      <div class="field full"><label for="{fid}-c">Побажання</label><textarea id="{fid}-c" name="comment" rows="3" placeholder="Діти та їхній вік, ранній заїзд, святкова подія…"></textarea></div>
       <div class="hp" aria-hidden="true"><label>Не заповнюйте<input name="website" tabindex="-1" autocomplete="off"></label></div>
     </div>
     <div class="form-foot">
       <button class="btn btn--block" type="submit">{cta} {ARROW}</button>
-      <p class="form-note">Або одразу: <a href="tel:{C.PHONE_BOOK_TEL}">{C.PHONE_BOOK}</a> · Viber / WhatsApp <a href="tel:{C.PHONE_MSG_TEL}">{C.PHONE_MSG}</a></p>
+      <p class="form-note">Або одразу: <a href="tel:{C.PHONE_BOOK_TEL}">{C.PHONE_BOOK}</a> · <a href="{C.TELEGRAM}" target="_blank" rel="noopener">Telegram</a> · Viber</p>
     </div>
   </form>
   <div class="form-success" role="status" aria-live="polite">
     <div class="check">{icon("check")}</div>
     <h3 data-sent-title>Залишився один крок</h3>
-    <p data-sent-text>Ваша заявка готова. Надішліть її нам у зручний месенджер — текст уже підставлено, або просто зателефонуйте.</p>
+    <p data-sent-text>Ваша заявка готова. Надішліть її нам у зручний месенджер або на e-mail, чи просто зателефонуйте у відділ бронювання.</p>
+    <p class="form-note" data-copied hidden>✓ Текст заявки скопійовано — вставте його в чат.</p>
     <div class="messengers">
-      <a class="msg-btn msg-btn--wa btn-main" data-send="wa" href="https://wa.me/{C.PHONE_MSG_TEL.lstrip("+")}" target="_blank" rel="noopener">{icon("whatsapp")}Надіслати у WhatsApp</a>
-      <a class="msg-btn msg-btn--viber" data-send="viber" href="viber://chat?number=%2B{C.PHONE_MSG_TEL.lstrip("+")}">{icon("viber")}Viber</a>
+      <a class="msg-btn msg-btn--tg" data-send="tg" href="{C.TELEGRAM}" target="_blank" rel="noopener">{icon("telegram")}Telegram</a>
+      <a class="msg-btn msg-btn--viber" data-send="viber" href="viber://chat?number=%2B{C.PHONE_BOOK_TEL.lstrip("+")}">{icon("viber")}Viber</a>
       <a class="msg-btn msg-btn--mail" data-send="mail" href="mailto:{C.EMAIL}">{icon("mail")}E-mail</a>
       <a class="msg-btn msg-btn--tel" href="tel:{C.PHONE_BOOK_TEL}">{icon("phone")}Подзвонити</a>
     </div>
@@ -289,11 +308,11 @@ def page_hero(title, lead, crumbs, scene="dusk", photo=None, seed=4, eyebrow=Non
 </section>'''
 
 
-def cta_band(title="Оберіть дати — ми підберемо номер", text=None):
+def cta_band(title="Оберіть дати — ми підберемо номер", text=None, photo="villa-night"):
     text = text or "Надішліть заявку або зателефонуйте у відділ бронювання — перевіримо наявність і вартість на ваші дати."
     return f'''
 <section class="cta-band">
-  {media("forest", None, "", seed=31)}
+  {media("forest", photo, "", seed=31)}
   <div class="container cta-band__inner">
     <div class="reveal"><h2>{title}</h2><p>{text}</p></div>
     <div class="cta-band__actions reveal" style="--d:.1s">
@@ -310,6 +329,18 @@ def faq(items):
         out.append(f'<details><summary>{q}<span class="pm" aria-hidden="true"></span></summary><div class="answer"><p>{a}</p></div></details>')
     out.append("</div>")
     return "".join(out)
+
+
+LIGHTBOX = f'''<dialog class="lightbox" aria-label="Перегляд фото">
+  <div class="lightbox__inner">
+    <div class="lightbox__stage"></div>
+    <span class="lb-count" aria-live="polite"></span>
+    <button class="lb-close" type="button" aria-label="Закрити">{icon("close")}</button>
+    <button class="lb-prev" type="button" aria-label="Попереднє фото">{icon("chev-l")}</button>
+    <button class="lb-next" type="button" aria-label="Наступне фото">{icon("chev-r")}</button>
+    <p class="lb-caption"></p>
+  </div>
+</dialog>'''
 
 
 # ---------------------------------------------------------------- layout
@@ -335,7 +366,8 @@ def layout(slug, title, desc, body, active="", solid_header=False, jsonld=None, 
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{C.SITE_URL}assets/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/img/favicon-48.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap">
@@ -347,6 +379,7 @@ def layout(slug, title, desc, body, active="", solid_header=False, jsonld=None, 
 {body}
 </main>
 {footer()}
+{LIGHTBOX}
 <script src="assets/js/config.js?v={ASSET_VER}"></script>
 <script src="assets/js/main.js?v={ASSET_VER}" defer></script>
 </body>
@@ -355,7 +388,7 @@ def layout(slug, title, desc, body, active="", solid_header=False, jsonld=None, 
 
 
 # expose helpers to content module
-H = dict(media=media, icon=icon, ARROW=ARROW, lead_form=lead_form, quickbook=quickbook, page_hero=page_hero,
+H = dict(has_photo=has_photo, photo_url=photo_url, media=media, icon=icon, ARROW=ARROW, lead_form=lead_form, quickbook=quickbook, page_hero=page_hero,
          cta_band=cta_band, faq=faq, messengers=messengers, esc=esc, room_options=room_options)
 
 
